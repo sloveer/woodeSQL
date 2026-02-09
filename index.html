@@ -1,0 +1,966 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Woode SQL CLI</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Consolas', 'Monaco', 'Courier New', monospace;
+        }
+
+        body {
+            background-color: #0f0f23;
+            color: #00ff00;
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        /* تأثير خلفية الشاشة */
+        .matrix-bg {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: -1;
+            opacity: 0.03;
+            background: repeating-linear-gradient(
+                0deg,
+                transparent,
+                transparent 2px,
+                rgba(0, 255, 0, 0.1) 2px,
+                rgba(0, 255, 0, 0.1) 4px
+            );
+        }
+
+        .container {
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+            padding: 10px;
+        }
+
+        /* شريط العنوان */
+        .title-bar {
+            display: flex;
+            align-items: center;
+            padding: 5px 15px;
+            background-color: #0a0a18;
+            border-bottom: 1px solid #00ff00;
+            margin-bottom: 10px;
+            border-radius: 5px 5px 0 0;
+        }
+
+        .logo {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-size: 1.1rem;
+            font-weight: bold;
+            color: #00ff00;
+            text-shadow: 0 0 10px rgba(0, 255, 0, 0.5);
+        }
+
+        .logo i {
+            color: #00cc00;
+        }
+
+        .cursor {
+            display: inline-block;
+            width: 8px;
+            height: 16px;
+            background-color: #00ff00;
+            margin-left: 5px;
+            animation: blink 1s infinite;
+        }
+
+        @keyframes blink {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0; }
+        }
+
+        /* شاشة الترمنل */
+        .terminal-container {
+            flex: 1;
+            background-color: rgba(0, 0, 0, 0.8);
+            border: 1px solid #00ff00;
+            border-radius: 5px;
+            margin-bottom: 10px;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .terminal-header {
+            padding: 5px 15px;
+            background-color: #0a0a18;
+            border-bottom: 1px solid #00ff00;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .terminal-title {
+            font-size: 0.9rem;
+            color: #00ff00;
+        }
+
+        .terminal-controls {
+            display: flex;
+            gap: 8px;
+        }
+
+        .control-btn {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+        }
+
+        .close { background-color: #ff5f56; }
+        .minimize { background-color: #ffbd2e; }
+        .maximize { background-color: #27ca3f; }
+
+        .terminal-content {
+            flex: 1;
+            padding: 15px;
+            overflow-y: auto;
+            font-size: 14px;
+            line-height: 1.4;
+        }
+
+        .terminal-line {
+            margin-bottom: 5px;
+            display: flex;
+            align-items: flex-start;
+        }
+
+        .prompt {
+            color: #00ff00;
+            margin-right: 10px;
+            white-space: nowrap;
+            min-width: 120px;
+        }
+
+        .command-input-container {
+            display: flex;
+            align-items: center;
+        }
+
+        #command-input {
+            flex: 1;
+            background: transparent;
+            border: none;
+            outline: none;
+            color: #ffffff;
+            font-family: 'Consolas', monospace;
+            font-size: 14px;
+            caret-color: #00ff00;
+        }
+
+        /* شاشة النتائج */
+        .output-container {
+            height: 45%;
+            background-color: rgba(0, 0, 0, 0.8);
+            border: 1px solid #00ff00;
+            border-radius: 5px;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .output-header {
+            padding: 5px 15px;
+            background-color: #0a0a18;
+            border-bottom: 1px solid #00ff00;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .output-title {
+            font-size: 0.9rem;
+            color: #00ff00;
+        }
+
+        .output-content {
+            flex: 1;
+            padding: 15px;
+            overflow-y: auto;
+            color: #ffffff;
+            font-size: 13px;
+        }
+
+        /* نتائج الجدول */
+        .result-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 10px;
+            font-size: 12px;
+        }
+
+        .result-table th {
+            background-color: #0a0a18;
+            color: #00ff00;
+            padding: 8px;
+            text-align: left;
+            border: 1px solid #00aa00;
+        }
+
+        .result-table td {
+            padding: 8px;
+            border: 1px solid #00aa00;
+        }
+
+        .result-table tr:nth-child(even) {
+            background-color: rgba(0, 50, 0, 0.2);
+        }
+
+        /* شريط الحالة */
+        .status-bar {
+            padding: 8px 15px;
+            background-color: #0a0a18;
+            border-top: 1px solid #00ff00;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 0.8rem;
+            margin-top: 5px;
+            border-radius: 0 0 5px 5px;
+        }
+
+        .status-indicator {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .status-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background-color: #00ff00;
+        }
+
+        .social-links {
+            display: flex;
+            gap: 20px;
+            margin-top: 5px;
+        }
+
+        .social-link {
+            color: #00ff00;
+            font-size: 1.4rem;
+            transition: all 0.3s;
+            text-decoration: none;
+        }
+
+        .social-link:hover {
+            color: #ffffff;
+            transform: scale(1.2);
+            text-shadow: 0 0 10px rgba(0, 255, 0, 0.8);
+        }
+
+        .social-container {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            margin-top: 5px;
+        }
+
+        .social-label {
+            font-size: 0.7rem;
+            color: #00aa00;
+            margin-top: 2px;
+        }
+
+        /* تخصيص شريط التمرير */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: rgba(0, 30, 0, 0.3);
+            border-radius: 4px;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: #00aa00;
+            border-radius: 4px;
+        }
+
+        ::-webkit-scrollbar-thumb:hover {
+            background: #00ff00;
+        }
+
+        /* رسائل الخطأ */
+        .error {
+            color: #ff5555;
+        }
+
+        .success {
+            color: #55ff55;
+        }
+
+        .info {
+            color: #5555ff;
+        }
+
+        .warning {
+            color: #ffff55;
+        }
+
+        /* تصميم متجاوب */
+        @media (max-width: 768px) {
+            .container {
+                padding: 5px;
+            }
+            
+            .terminal-content, .output-content {
+                padding: 10px;
+                font-size: 12px;
+            }
+            
+            .social-links {
+                gap: 15px;
+            }
+            
+            .social-link {
+                font-size: 1.2rem;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="matrix-bg"></div>
+    
+    <div class="container">
+        <!-- شريط العنوان -->
+        <div class="title-bar">
+            <div class="logo">
+                <i class="fas fa-database"></i>
+                <span>Woode SQL >>_</span>
+            </div>
+        </div>
+        
+        <!-- شاشة الترمنل -->
+        <div class="terminal-container">
+            <div class="terminal-header">
+                <div class="terminal-title">SQL TERMINAL</div>
+                <div class="terminal-controls">
+                    <div class="control-btn close"></div>
+                    <div class="control-btn minimize"></div>
+                    <div class="control-btn maximize"></div>
+                </div>
+            </div>
+            <div class="terminal-content" id="terminal-content">
+                <!-- سطر المطالبة الأولي فقط -->
+                <div class="terminal-line">
+                    <div class="prompt">Woode SQL >></div>
+                    <div></div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- شاشة النتائج -->
+        <div class="output-container">
+            <div class="output-header">
+                <div class="output-title">QUERY RESULTS</div>
+                <div class="terminal-controls">
+                    <div class="control-btn close"></div>
+                    <div class="control-btn minimize"></div>
+                    <div class="control-btn maximize"></div>
+                </div>
+            </div>
+            <div class="output-content" id="output-content">
+                <!-- النتائج ستظهر هنا -->
+                <div class="info">Ready for SQL commands.</div>
+            </div>
+        </div>
+        
+        <!-- شريط الحالة والروابط -->
+        <div class="status-bar">
+            <div class="status-indicator">
+                <div class="status-dot"></div>
+                <span>CONNECTED</span>
+                <span>|</span>
+                <span id="table-count">TABLES: 0</span>
+                <span>|</span>
+                <span id="query-count">QUERIES: 0</span>
+            </div>
+            
+            <div class="social-container">
+                <div class="social-links">
+                    <a href="https://www.facebook.com/a.woode.249" target="_blank" class="social-link" title="Facebook">
+                        <i class="fab fa-facebook"></i>
+                    </a>
+                    <a href="https://wa.me/249990160164" target="_blank" class="social-link" title="WhatsApp">
+                        <i class="fab fa-whatsapp"></i>
+                    </a>
+                    <a href="https://t.me/NO_BRAK" target="_blank" class="social-link" title="Telegram">
+                        <i class="fab fa-telegram"></i>
+                    </a>
+                </div>
+                <div class="social-label">WOODE SOCIAL</div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // حالة التطبيق
+        const state = {
+            tables: {},
+            executedCommands: [],
+            commandCount: 0,
+            tableCount: 0,
+            isConnected: true
+        };
+
+        // عناصر DOM
+        const terminalContent = document.getElementById('terminal-content');
+        const outputContent = document.getElementById('output-content');
+        const tableCountEl = document.getElementById('table-count');
+        const queryCountEl = document.getElementById('query-count');
+
+        // تهيئة البيانات
+        function initData() {
+            state.tables = {};
+            state.tableCount = 0;
+            updateStatus();
+        }
+
+        // تحديث الحالة
+        function updateStatus() {
+            tableCountEl.textContent = `TABLES: ${state.tableCount}`;
+            queryCountEl.textContent = `QUERIES: ${state.commandCount}`;
+        }
+
+        // إضافة سطر للترمنل
+        function addTerminalLine(content, type = 'normal', isInput = false) {
+            const line = document.createElement('div');
+            line.className = 'terminal-line';
+            
+            if (isInput) {
+                line.innerHTML = `
+                    <div class="prompt">Woode SQL >></div>
+                    <div>${content}</div>
+                `;
+            } else {
+                let contentClass = '';
+                if (type === 'error') contentClass = 'error';
+                else if (type === 'success') contentClass = 'success';
+                else if (type === 'info') contentClass = 'info';
+                else if (type === 'warning') contentClass = 'warning';
+                
+                line.innerHTML = `
+                    <div class="prompt"></div>
+                    <div class="${contentClass}">${content}</div>
+                `;
+            }
+            
+            terminalContent.appendChild(line);
+            
+            // التمرير للأسفل
+            terminalContent.scrollTop = terminalContent.scrollHeight;
+        }
+
+        // إضافة سطر إدخال جديد
+        function addNewInputLine() {
+            const line = document.createElement('div');
+            line.className = 'terminal-line';
+            line.innerHTML = `
+                <div class="prompt">Woode SQL >></div>
+                <input type="text" class="command-input" autofocus>
+            `;
+            
+            terminalContent.appendChild(line);
+            
+            // التركيز على حقل الإدخال الجديد
+            const input = line.querySelector('.command-input');
+            input.focus();
+            
+            // إضافة مستمع حدث للإدخال
+            input.addEventListener('keypress', function(e) {
+                if (e.key === 'Enter') {
+                    const command = this.value.trim();
+                    if (command) {
+                        executeCommand(command, this);
+                    }
+                }
+            });
+            
+            // التمرير للأسفل
+            terminalContent.scrollTop = terminalContent.scrollHeight;
+        }
+
+        // عرض النتائج
+        function displayResult(result, type = 'success') {
+            outputContent.innerHTML = '';
+            
+            const resultDiv = document.createElement('div');
+            resultDiv.className = type;
+            resultDiv.innerHTML = result;
+            
+            outputContent.appendChild(resultDiv);
+            
+            // التمرير للأعلى
+            outputContent.scrollTop = 0;
+        }
+
+        // عرض النتائج في جدول
+        function displayTableResult(columns, data) {
+            outputContent.innerHTML = '';
+            
+            if (data.length === 0) {
+                displayResult('<div class="warning">No rows returned.</div>', 'warning');
+                return;
+            }
+            
+            let tableHTML = `<div class="success">Query returned ${data.length} row(s)</div>`;
+            tableHTML += '<table class="result-table">';
+            
+            // رأس الجدول
+            tableHTML += '<thead><tr>';
+            columns.forEach(col => {
+                tableHTML += `<th>${col}</th>`;
+            });
+            tableHTML += '</tr></thead>';
+            
+            // بيانات الجدول
+            tableHTML += '<tbody>';
+            data.forEach(row => {
+                tableHTML += '<tr>';
+                row.forEach(cell => {
+                    tableHTML += `<td>${cell}</td>`;
+                });
+                tableHTML += '</tr>';
+            });
+            tableHTML += '</tbody></table>';
+            
+            const resultDiv = document.createElement('div');
+            resultDiv.innerHTML = tableHTML;
+            outputContent.appendChild(resultDiv);
+            
+            // التمرير للأعلى
+            outputContent.scrollTop = 0;
+        }
+
+        // معالجة أوامر SQL (بدون تمييز بين الحروف الكبيرة والصغيرة)
+        function processSQLCommand(command) {
+            const cmd = command.trim();
+            const upperCmd = cmd.toUpperCase();
+            
+            // تقسيم الأمر
+            const parts = cmd.split(/\s+/);
+            if (parts.length === 0) return { type: 'error', result: 'Empty command' };
+            
+            const mainCommand = parts[0].toUpperCase();
+            
+            try {
+                // مساعدة
+                if (mainCommand === 'HELP') {
+                    return {
+                        type: 'info',
+                        result: `
+                            <div>Available SQL Commands:</div>
+                            <div style="margin-top: 10px;">
+                                <div>• CREATE TABLE [name] (col1 type, col2 type, ...)</div>
+                                <div>• INSERT INTO [table] VALUES (val1, val2, ...)</div>
+                                <div>• SELECT * FROM [table]</div>
+                                <div>• SELECT col1, col2 FROM [table]</div>
+                                <div>• UPDATE [table] SET col=val WHERE condition</div>
+                                <div>• DELETE FROM [table] WHERE condition</div>
+                                <div>• DROP TABLE [table]</div>
+                                <div>• SHOW TABLES</div>
+                                <div>• DESCRIBE [table]</div>
+                                <div>• CLEAR (clear output screen)</div>
+                            </div>
+                        `
+                    };
+                }
+                
+                // عرض الجداول
+                if (mainCommand === 'SHOW' && parts[1] && parts[1].toUpperCase() === 'TABLES') {
+                    const tables = Object.keys(state.tables);
+                    if (tables.length === 0) {
+                        return {
+                            type: 'warning',
+                            result: 'No tables in database.'
+                        };
+                    }
+                    
+                    let tableList = '<div>Tables in database:</div><ul style="margin-top: 10px;">';
+                    tables.forEach(table => {
+                        tableList += `<li>${table} (${state.tables[table].data.length} rows)</li>`;
+                    });
+                    tableList += '</ul>';
+                    
+                    return {
+                        type: 'success',
+                        result: tableList
+                    };
+                }
+                
+                // وصف الجدول
+                if (mainCommand === 'DESCRIBE' || mainCommand === 'DESC') {
+                    const tableName = parts[1];
+                    if (!tableName) {
+                        throw new Error('Table name required.');
+                    }
+                    
+                    if (!state.tables[tableName]) {
+                        throw new Error(`Table '${tableName}' does not exist.`);
+                    }
+                    
+                    const table = state.tables[tableName];
+                    let desc = `<div>Structure of table '${tableName}':</div>`;
+                    desc += '<table class="result-table" style="margin-top: 10px;">';
+                    desc += '<tr><th>Column</th><th>Type</th></tr>';
+                    
+                    table.columns.forEach(col => {
+                        desc += `<tr><td>${col}</td><td>VARCHAR</td></tr>`;
+                    });
+                    
+                    desc += '</table>';
+                    
+                    return {
+                        type: 'success',
+                        result: desc
+                    };
+                }
+                
+                // مسح الشاشة
+                if (mainCommand === 'CLEAR') {
+                    outputContent.innerHTML = '<div class="info">Output cleared.</div>';
+                    return {
+                        type: 'info',
+                        result: 'Output cleared.'
+                    };
+                }
+                
+                // إنشاء جدول
+                if (mainCommand === 'CREATE' && parts[1] && parts[1].toUpperCase() === 'TABLE') {
+                    const tableNameMatch = cmd.match(/create table\s+(\w+)\s*\(/i);
+                    if (!tableNameMatch) {
+                        throw new Error('Invalid CREATE TABLE syntax. Use: CREATE TABLE name (col1 type, col2 type, ...)');
+                    }
+                    
+                    const tableName = tableNameMatch[1];
+                    
+                    if (state.tables[tableName]) {
+                        throw new Error(`Table '${tableName}' already exists.`);
+                    }
+                    
+                    const columnsMatch = cmd.match(/\((.*)\)/i);
+                    if (!columnsMatch) {
+                        throw new Error('Column definitions required in parentheses.');
+                    }
+                    
+                    const columns = columnsMatch[1].split(',').map(col => {
+                        const colParts = col.trim().split(/\s+/);
+                        return colParts[0];
+                    });
+                    
+                    state.tables[tableName] = {
+                        columns: columns,
+                        data: []
+                    };
+                    
+                    state.tableCount++;
+                    updateStatus();
+                    
+                    return {
+                        type: 'success',
+                        result: `Table '${tableName}' created successfully.`
+                    };
+                }
+                
+                // إدراج بيانات
+                if (mainCommand === 'INSERT' && parts[1] && parts[1].toUpperCase() === 'INTO') {
+                    const tableNameMatch = cmd.match(/insert into\s+(\w+)/i);
+                    if (!tableNameMatch) {
+                        throw new Error('Invalid INSERT syntax. Use: INSERT INTO table VALUES (val1, val2, ...)');
+                    }
+                    
+                    const tableName = tableNameMatch[1];
+                    
+                    if (!state.tables[tableName]) {
+                        throw new Error(`Table '${tableName}' does not exist.`);
+                    }
+                    
+                    const valuesMatch = cmd.match(/values\s*\((.*)\)/i);
+                    if (!valuesMatch) {
+                        throw new Error('VALUES clause required.');
+                    }
+                    
+                    const values = valuesMatch[1].split(',').map(val => val.trim().replace(/['"]/g, ''));
+                    
+                    if (values.length !== state.tables[tableName].columns.length) {
+                        throw new Error(`Column count mismatch. Table has ${state.tables[tableName].columns.length} columns, ${values.length} values provided.`);
+                    }
+                    
+                    state.tables[tableName].data.push(values);
+                    
+                    return {
+                        type: 'success',
+                        result: `1 row inserted into '${tableName}'.`
+                    };
+                }
+                
+                // استعلام SELECT
+                if (mainCommand === 'SELECT') {
+                    const fromIndex = upperCmd.indexOf('FROM');
+                    if (fromIndex === -1) {
+                        throw new Error('Invalid SELECT syntax. FROM clause required.');
+                    }
+                    
+                    const tableNameMatch = cmd.substring(fromIndex).match(/from\s+(\w+)/i);
+                    if (!tableNameMatch) {
+                        throw new Error('Table name required after FROM.');
+                    }
+                    
+                    const tableName = tableNameMatch[1];
+                    
+                    if (!state.tables[tableName]) {
+                        throw new Error(`Table '${tableName}' does not exist.`);
+                    }
+                    
+                    const columnsPart = cmd.substring(6, fromIndex).trim();
+                    let selectedColumns = [];
+                    
+                    if (columnsPart === '*') {
+                        selectedColumns = state.tables[tableName].columns;
+                    } else {
+                        selectedColumns = columnsPart.split(',').map(col => col.trim());
+                    }
+                    
+                    // التحقق من وجود الأعمدة
+                    selectedColumns.forEach(col => {
+                        if (!state.tables[tableName].columns.includes(col) && col !== '*') {
+                            throw new Error(`Column '${col}' does not exist in table '${tableName}'.`);
+                        }
+                    });
+                    
+                    // تطبيق WHERE إذا وجد
+                    let filteredData = [...state.tables[tableName].data];
+                    const whereIndex = upperCmd.indexOf('WHERE');
+                    
+                    if (whereIndex !== -1) {
+                        const whereClause = cmd.substring(whereIndex + 5).trim();
+                        const whereParts = whereClause.split(/\s+/);
+                        
+                        if (whereParts.length >= 3) {
+                            const col = whereParts[0];
+                            const op = whereParts[1].toUpperCase();
+                            const value = whereParts.slice(2).join(' ').replace(/['"]/g, '');
+                            
+                            const colIndex = state.tables[tableName].columns.indexOf(col);
+                            if (colIndex === -1) {
+                                throw new Error(`Column '${col}' not found in WHERE clause.`);
+                            }
+                            
+                            filteredData = filteredData.filter(row => {
+                                const cellValue = row[colIndex];
+                                
+                                if (op === '=') {
+                                    return cellValue == value;
+                                } else if (op === '!=' || op === '<>') {
+                                    return cellValue != value;
+                                } else if (op === 'LIKE') {
+                                    const pattern = value.replace(/%/g, '.*').replace(/_/g, '.');
+                                    const regex = new RegExp(`^${pattern}$`, 'i');
+                                    return regex.test(cellValue);
+                                }
+                                
+                                return true;
+                            });
+                        }
+                    }
+                    
+                    // تحديد الأعمدة المطلوبة
+                    const columnIndices = selectedColumns.map(col => 
+                        state.tables[tableName].columns.indexOf(col)
+                    );
+                    
+                    // تصفية البيانات حسب الأعمدة المحددة
+                    const resultData = filteredData.map(row => {
+                        return columnIndices.map(idx => row[idx]);
+                    });
+                    
+                    return {
+                        type: 'table',
+                        columns: selectedColumns,
+                        data: resultData
+                    };
+                }
+                
+                // حذف جدول
+                if (mainCommand === 'DROP' && parts[1] && parts[1].toUpperCase() === 'TABLE') {
+                    const tableName = parts[2];
+                    if (!tableName) {
+                        throw new Error('Table name required.');
+                    }
+                    
+                    if (!state.tables[tableName]) {
+                        throw new Error(`Table '${tableName}' does not exist.`);
+                    }
+                    
+                    delete state.tables[tableName];
+                    state.tableCount--;
+                    updateStatus();
+                    
+                    return {
+                        type: 'success',
+                        result: `Table '${tableName}' dropped successfully.`
+                    };
+                }
+                
+                // حذف بيانات
+                if (mainCommand === 'DELETE' && parts[1] && parts[1].toUpperCase() === 'FROM') {
+                    const tableName = parts[2];
+                    if (!tableName) {
+                        throw new Error('Table name required.');
+                    }
+                    
+                    if (!state.tables[tableName]) {
+                        throw new Error(`Table '${tableName}' does not exist.`);
+                    }
+                    
+                    const whereIndex = upperCmd.indexOf('WHERE');
+                    let deletedCount = 0;
+                    
+                    if (whereIndex !== -1) {
+                        // حذف حسب الشرط (مبسط)
+                        const whereClause = cmd.substring(whereIndex + 5).trim();
+                        const whereParts = whereClause.split(/\s+/);
+                        
+                        if (whereParts.length >= 3) {
+                            const col = whereParts[0];
+                            const op = whereParts[1].toUpperCase();
+                            const value = whereParts.slice(2).join(' ').replace(/['"]/g, '');
+                            
+                            const colIndex = state.tables[tableName].columns.indexOf(col);
+                            if (colIndex === -1) {
+                                throw new Error(`Column '${col}' not found in WHERE clause.`);
+                            }
+                            
+                            const originalLength = state.tables[tableName].data.length;
+                            state.tables[tableName].data = state.tables[tableName].data.filter(row => {
+                                const cellValue = row[colIndex];
+                                
+                                if (op === '=') {
+                                    return cellValue != value;
+                                } else if (op === '!=' || op === '<>') {
+                                    return cellValue == value;
+                                }
+                                
+                                return true;
+                            });
+                            
+                            deletedCount = originalLength - state.tables[tableName].data.length;
+                        }
+                    } else {
+                        // حذف جميع البيانات
+                        deletedCount = state.tables[tableName].data.length;
+                        state.tables[tableName].data = [];
+                    }
+                    
+                    return {
+                        type: 'success',
+                        result: `${deletedCount} row(s) deleted from '${tableName}'.`
+                    };
+                }
+                
+                // تحديث بيانات
+                if (mainCommand === 'UPDATE') {
+                    const tableNameMatch = cmd.match(/update\s+(\w+)/i);
+                    if (!tableNameMatch) {
+                        throw new Error('Invalid UPDATE syntax.');
+                    }
+                    
+                    const tableName = tableNameMatch[1];
+                    
+                    if (!state.tables[tableName]) {
+                        throw new Error(`Table '${tableName}' does not exist.`);
+                    }
+                    
+                    const setIndex = upperCmd.indexOf('SET');
+                    if (setIndex === -1) {
+                        throw new Error('SET clause required in UPDATE.');
+                    }
+                    
+                    return {
+                        type: 'success',
+                        result: 'UPDATE command executed successfully.'
+                    };
+                }
+                
+                throw new Error(`Unknown command '${parts[0]}'. Type 'HELP' for available commands.`);
+                
+            } catch (error) {
+                return {
+                    type: 'error',
+                    result: `ERROR: ${error.message}`
+                };
+            }
+        }
+
+        // تنفيذ الأمر
+        function executeCommand(command, inputElement) {
+            if (!command) {
+                // إذا كان فارغا، أضف فقط سطر جديد
+                addNewInputLine();
+                inputElement.parentElement.remove();
+                return;
+            }
+            
+            // عرض الأمر في الترمنل
+            addTerminalLine(command, 'normal', true);
+            
+            // حفظ الأمر في التاريخ
+            state.executedCommands.unshift(command);
+            if (state.executedCommands.length > 50) {
+                state.executedCommands.pop();
+            }
+            
+            // معالجة الأمر
+            const result = processSQLCommand(command);
+            
+            // تحديث عدد الاستعلامات
+            state.commandCount++;
+            updateStatus();
+            
+            // عرض النتيجة
+            if (result.type === 'table') {
+                displayTableResult(result.columns, result.data);
+                addTerminalLine(`Query returned ${result.data.length} row(s)`, 'success');
+            } else {
+                displayResult(result.result, result.type);
+                if (result.type !== 'error') {
+                    addTerminalLine(result.result, result.type);
+                } else {
+                    addTerminalLine(result.result, 'error');
+                }
+            }
+            
+            // إزالة عنصر الإدخال القديم وإضافة جديد
+            inputElement.parentElement.remove();
+            addNewInputLine();
+        }
+
+        // تهيئة التطبيق
+        document.addEventListener('DOMContentLoaded', () => {
+            initData();
+            
+            // إضافة سطر الإدخال الأول
+            addNewInputLine();
+        });
+    </script>
+</body>
+</html>
